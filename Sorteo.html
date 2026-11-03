@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gran Rifa — Panel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    :root {
+      /* Cambia --accent si quieres otro color (ej: #D4AF37 para dorado) */
+      --accent: #4ADE80;
+      --bg: #0b0c0b;
+      --surface: #121412;
+      --line: #232723;
+      --line-strong: #323832;
+      --text: #f4f5f4;
+      --text-dim: #8c918c;
+      --text-faint: #4a4f4a;
+      --reserved: #E0A33A;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Inter', -apple-system, sans-serif;
+      background: #070807;
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* ===== Controles (no se exportan) ===== */
+    .panel-head { text-align: center; margin-bottom: 14px; }
+    .panel-head h1 { font-size: 13px; letter-spacing: 5px; font-weight: 800; color: var(--accent); }
+    .panel-head p { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+
+    .controls { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; justify-content: center; }
+    .btn {
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      padding: 10px 18px;
+      font: 700 12px 'Inter', sans-serif;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .btn:hover { background: var(--accent); color: var(--bg); }
+    .btn:disabled { opacity: .5; cursor: wait; }
+    .btn-ghost { border-color: var(--line-strong); color: var(--text-dim); }
+    .btn-ghost:hover { background: var(--line-strong); color: var(--text); }
+
+    .preview {
+      width: 100%;
+      max-width: 600px;
+      position: relative;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0,0,0,.5);
+    }
+    .preview::before { content: ''; display: block; padding-top: 133.333%; }
+
+    /* ===== Área exportable 1080x1440 (3:4) ===== */
+    #export-area {
+      position: absolute;
+      top: 0; left: 0;
+      width: 1080px;
+      height: 1440px;
+      transform-origin: top left;
+      background:
+        radial-gradient(ellipse 900px 500px at 50% 0%, rgba(74,222,128,.05) 0%, transparent 70%),
+        var(--bg);
+      padding: 64px 64px 56px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    /* Encabezado */
+    .head { text-align: center; }
+    .eyebrow {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 8px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+    .title {
+      font-size: 112px;
+      font-weight: 900;
+      letter-spacing: -2px;
+      line-height: 1;
+      margin-top: 14px;
+    }
+    .title span { color: var(--accent); }
+
+    /* Datos clave */
+    .facts {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr 1fr;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface);
+      overflow: hidden;
+    }
+    .fact { padding: 22px 24px; text-align: center; }
+    .fact + .fact { border-left: 1px solid var(--line); }
+    .fact-label {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+    .fact-value {
+      font-size: 34px;
+      font-weight: 800;
+      margin-top: 8px;
+      letter-spacing: -.5px;
+      font-variant-numeric: tabular-nums;
+    }
+    .fact.prize .fact-value { color: var(--accent); font-size: 44px; }
+
+    /* Título de la grilla */
+    .grid-head {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .grid-head::before, .grid-head::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--line-strong);
+    }
+    .grid-head h2 {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 6px;
+      text-transform: uppercase;
+    }
+    .grid-head .count { color: var(--accent); }
+
+    /* Grilla */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(10, 76px);
+      gap: 9px;
+      justify-content: center;
+    }
+    .cell {
+      width: 76px;
+      height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      background: var(--surface);
+      font-size: 27px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+      transition: border-color .15s, transform .15s;
+    }
+    .cell:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .cell.reserved {
+      border-color: var(--reserved);
+      color: var(--reserved);
+      background: #1c170c;
+    }
+    .cell.sold {
+      background: transparent;
+      border-color: #1a1d1a;
+      color: var(--text-faint);
+      text-decoration: line-through;
+      text-decoration-thickness: 2px;
+    }
+
+    /* Pie */
+    .foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid var(--line);
+      padding-top: 22px;
+    }
+    .legend { display: flex; gap: 30px; }
+    .legend-item { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 600; color: var(--text-dim); }
+    .dot { width: 18px; height: 18px; border-radius: 4px; border: 1px solid; }
+    .dot.av { border-color: var(--line-strong); background: var(--surface); }
+    .dot.re { border-color: var(--reserved); background: #1c170c; }
+    .dot.so { border-color: #1a1d1a; background: transparent; }
+    .contact { display: flex; align-items: center; gap: 12px; font-size: 28px; font-weight: 700; }
+    .contact svg { width: 32px; height: 32px; color: var(--accent); }
+
+    /* ===== Modal y toast (no se exportan) ===== */
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.72); display: none; align-items: center; justify-content: center; z-index: 100; padding: 20px; }
+    .modal-bg.open { display: flex; }
+    .modal { background: var(--surface); border: 1px solid var(--line-strong); border-radius: 14px; padding: 22px; width: 100%; max-width: 360px; }
+    .modal-tag { font-size: 11px; letter-spacing: 3px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; }
+    .modal-num { font-size: 52px; font-weight: 900; line-height: 1; margin: 8px 0 14px; font-variant-numeric: tabular-nums; }
+    .modal-num.reserved { color: var(--reserved); }
+    .modal-num.sold { color: var(--text-dim); }
+    .modal label { display: block; font-size: 12px; color: var(--text-dim); font-weight: 600; margin-bottom: 6px; }
+    .modal input { width: 100%; padding: 12px 14px; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 8px; color: var(--text); font: 500 16px 'Inter', sans-serif; margin-bottom: 16px; }
+    .modal input:focus { outline: none; border-color: var(--accent); }
+    .modal input.error { border-color: #c44560; }
+    .modal-actions { display: flex; flex-direction: column; gap: 8px; }
+    .modal-actions .btn { width: 100%; }
+    .btn-warn { border-color: var(--reserved); color: var(--reserved); }
+    .btn-warn:hover { background: var(--reserved); color: var(--bg); }
+    .btn-danger { border-color: #6b1f2e; color: #c44560; }
+    .btn-danger:hover { background: #6b1f2e; color: #fff; }
+    .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--accent); color: var(--bg); font-weight: 700; font-size: 13px; padding: 10px 18px; border-radius: 8px; opacity: 0; transition: all .25s; pointer-events: none; z-index: 200; }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="panel-head">
+    <h1>PANEL DE RIFA</h1>
+    <p>Clic en un número para apartarlo con nombre, marcarlo pagado o liberarlo · Se guarda automáticamente</p>
+  </div>
+
+  <div class="controls">
+    <button class="btn" id="btn-export" onclick="exportImage()">Exportar imagen 3:4</button>
+    <button class="btn" onclick="copyList()">Copiar lista</button>
+    <button class="btn btn-ghost" onclick="resetAll()">Reiniciar</button>
+  </div>
+
+  <div class="preview" id="preview">
+    <div id="export-area">
+
+      <div class="head">
+        <div class="eyebrow">Sorteo especial</div>
+        <div class="title">GRAN <span>RIFA</span></div>
+      </div>
+
+      <div class="facts">
+        <div class="fact prize">
+          <div class="fact-label">Premio</div>
+          <div class="fact-value">$1.000.000</div>
+        </div>
+        <div class="fact">
+          <div class="fact-label">Valor boleta</div>
+          <div class="fact-value">$20.000</div>
+        </div>
+        <div class="fact">
+          <div class="fact-label">Juega el</div>
+          <div class="fact-value">27 Nov</div>
+        </div>
+      </div>
+
+      <div class="grid-head">
+        <h2>Números disponibles · <span class="count" id="count">100</span></h2>
+      </div>
+
+      <div class="grid" id="grid"></div>
+
+      <div class="foot">
+        <div class="legend">
+          <div class="legend-item"><div class="dot av"></div>Disponible</div>
+          <div class="legend-item"><div class="dot re"></div>Apartado</div>
+          <div class="legend-item"><div class="dot so"></div>Vendido</div>
+        </div>
+        <!-- EDITA AQUÍ el contacto -->
+        <div class="contact">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.52 3.48A12 12 0 0 0 3.48 20.52L2 22l1.48-1.48A12 12 0 1 0 20.52 3.48zm-8.52 17a8.5 8.5 0 0 1-4.32-1.18l-.31-.18-3.2.84.85-3.12-.2-.32A8.5 8.5 0 1 1 12 20.5zm4.67-6.36c-.26-.13-1.5-.74-1.74-.83-.23-.09-.4-.13-.57.13-.17.26-.66.83-.81 1-.15.17-.3.19-.55.06a6.97 6.97 0 0 1-2.05-1.27 7.7 7.7 0 0 1-1.42-1.77c-.15-.26-.02-.4.11-.53.12-.11.26-.3.4-.45.13-.15.17-.26.26-.43.09-.17.04-.32-.02-.45-.06-.13-.57-1.38-.79-1.89-.21-.5-.42-.43-.57-.44h-.49a.94.94 0 0 0-.68.32 2.85 2.85 0 0 0-.89 2.12c0 1.25.91 2.46 1.04 2.63.13.17 1.79 2.73 4.34 3.83.61.26 1.08.42 1.45.54.61.19 1.16.16 1.6.1.49-.07 1.5-.61 1.71-1.21.21-.59.21-1.1.15-1.21-.06-.11-.23-.17-.49-.3z"/></svg>
+          301 532 5952
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="modal-bg" id="modal-bg" onclick="if(event.target===this) closeModal()">
+    <div class="modal">
+      <div class="modal-tag" id="modal-tag">Apartar número</div>
+      <div class="modal-num" id="modal-num">00</div>
+      <label for="modal-name">Nombre de la persona</label>
+      <input type="text" id="modal-name" placeholder="Ej: Samuel Aguirre" autocomplete="off">
+      <div class="modal-actions" id="modal-actions"></div>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    /* ===== EDITA AQUÍ los datos del texto que se copia ===== */
+    const CONFIG = {
+      titulo: 'GRAN RIFA',
+      premio: '$1.000.000',
+      boleta: '$20.000',
+      fecha: '27 de noviembre',
+      whatsapp: '301 532 5952',
+    };
+
+    const STORAGE_KEY = 'gran_rifa_v1';
+    // numbers[num] = { s: 'reserved' | 'sold', n: 'Nombre' }
+    let numbers = {};
+    let current = null;
+
+    function loadState() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        numbers = {};
+        Object.entries(raw).forEach(([k, v]) => {
+          // migra el formato anterior (solo estado, sin nombre)
+          numbers[k] = typeof v === 'string' ? { s: v, n: '' } : v;
+        });
+      } catch (e) { numbers = {}; }
+    }
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(numbers)); } catch (e) {}
+    }
+
+    function paintCell(cell, num) {
+      const e = numbers[num];
+      cell.classList.remove('reserved', 'sold');
+      cell.title = '';
+      if (e) {
+        cell.classList.add(e.s);
+        cell.title = e.n + (e.s === 'sold' ? ' (pagado)' : ' (apartado)');
+      }
+    }
+
+    function buildGrid() {
+      const grid = document.getElementById('grid');
+      grid.innerHTML = '';
+      for (let i = 0; i < 100; i++) {
+        const num = String(i).padStart(2, '0');
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.dataset.num = num;
+        cell.textContent = num;
+        paintCell(cell, num);
+        cell.addEventListener('click', () => openModal(num));
+        grid.appendChild(cell);
+      }
+      updateCount();
+    }
+
+    function refresh(num) {
+      paintCell(document.querySelector(`.cell[data-num="${num}"]`), num);
+      saveState();
+      updateCount();
+    }
+
+    function updateCount() {
+      document.getElementById('count').textContent = 100 - Object.keys(numbers).length;
+    }
+
+    /* ===== Modal ===== */
+    function getName() {
+      const input = document.getElementById('modal-name');
+      const name = input.value.trim().replace(/\s+/g, ' ');
+      if (!name) {
+        input.classList.add('error');
+        input.placeholder = 'Escribe un nombre';
+        input.focus();
+        return null;
+      }
+      return name;
+    }
+
+    function openModal(num) {
+      current = num;
+      const e = numbers[num];
+      const input = document.getElementById('modal-name');
+      const numEl = document.getElementById('modal-num');
+      input.value = e ? e.n : '';
+      input.classList.remove('error');
+      input.placeholder = 'Ej: Samuel Aguirre';
+      numEl.textContent = num;
+      numEl.className = 'modal-num' + (e ? ' ' + e.s : '');
+
+      let tag, actions;
+      if (!e) {
+        tag = 'Apartar número';
+        actions = [
+          ['Apartar', 'btn-warn', () => { const n = getName(); if (!n) return; numbers[num] = { s: 'reserved', n }; done(); }],
+          ['Apartar y marcar pagado', '', () => { const n = getName(); if (!n) return; numbers[num] = { s: 'sold', n }; done(); }],
+          ['Cancelar', 'btn-ghost', closeModal],
+        ];
+      } else if (e.s === 'reserved') {
+        tag = 'Apartado';
+        actions = [
+          ['Marcar como pagado', '', () => { const n = getName(); if (!n) return; numbers[num] = { s: 'sold', n }; done(); }],
+          ['Guardar nombre', 'btn-warn', () => { const n = getName(); if (!n) return; e.n = n; done(); }],
+          ['Liberar número', 'btn-danger', release],
+          ['Cancelar', 'btn-ghost', closeModal],
+        ];
+      } else {
+        tag = 'Pagado';
+        actions = [
+          ['Guardar nombre', '', () => { const n = getName(); if (!n) return; e.n = n; done(); }],
+          ['Volver a apartado', 'btn-warn', () => { const n = getName(); if (!n) return; numbers[num] = { s: 'reserved', n }; done(); }],
+          ['Liberar número', 'btn-danger', release],
+          ['Cancelar', 'btn-ghost', closeModal],
+        ];
+      }
+
+      document.getElementById('modal-tag').textContent = tag;
+      const box = document.getElementById('modal-actions');
+      box.innerHTML = '';
+      actions.forEach(([label, cls, fn], i) => {
+        const b = document.createElement('button');
+        b.className = 'btn ' + cls;
+        b.textContent = label;
+        b.onclick = fn;
+        if (i === 0) b.dataset.primary = '1';
+        box.appendChild(b);
+      });
+
+      document.getElementById('modal-bg').classList.add('open');
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function done() { refresh(current); closeModal(); }
+
+    function release() {
+      const e = numbers[current];
+      if (!confirm(`¿Liberar el ${current}${e && e.n ? ' de ' + e.n : ''}?`)) return;
+      delete numbers[current];
+      done();
+    }
+
+    function closeModal() {
+      document.getElementById('modal-bg').classList.remove('open');
+      current = null;
+    }
+
+    document.getElementById('modal-name').addEventListener('keydown', ev => {
+      ev.target.classList.remove('error');
+      if (ev.key === 'Enter') document.querySelector('#modal-actions [data-primary]').click();
+    });
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeModal(); });
+
+    /* ===== Copiar lista ===== */
+    function buildListText() {
+      const lines = [
+        `*${CONFIG.titulo}*`,
+        `Premio: ${CONFIG.premio} · Boleta: ${CONFIG.boleta}`,
+        `Juega el ${CONFIG.fecha}`,
+        '',
+      ];
+      for (let i = 0; i < 100; i++) {
+        const num = String(i).padStart(2, '0');
+        const e = numbers[num];
+        if (!e) lines.push(`${num}. ✅`);
+        else if (e.s === 'sold') lines.push(`${num}. ${e.n} 💳`);
+        else lines.push(`${num}. ${e.n}`);
+      }
+      lines.push('', `Disponibles: ${100 - Object.keys(numbers).length}`, '✅ Disponible · 💳 Pagado', `WhatsApp: ${CONFIG.whatsapp}`);
+      return lines.join('\n');
+    }
+
+    async function copyList() {
+      const text = buildListText();
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.cssText = 'position:fixed;opacity:0;';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      showToast('Lista copiada');
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 1800);
+    }
+
+    function resetAll() {
+      if (confirm('¿Reiniciar todos los números y borrar los nombres?')) {
+        numbers = {}; saveState(); buildGrid();
+      }
+    }
+
+    function setScale() {
+      const w = document.getElementById('preview').offsetWidth;
+      document.getElementById('export-area').style.transform = `scale(${w / 1080})`;
+    }
+
+    async function exportImage() {
+      const btn = document.getElementById('btn-export');
+      const label = btn.textContent;
+      btn.textContent = 'Generando...';
+      btn.disabled = true;
+      let holder = null;
+      try {
+        if (document.fonts) {
+          await document.fonts.ready;
+          await Promise.all(['900 112px Inter', '700 27px Inter'].map(f => document.fonts.load(f).catch(() => null)));
+        }
+        const clone = document.getElementById('export-area').cloneNode(true);
+        clone.style.transform = 'none';
+        clone.style.position = 'relative';
+        holder = document.createElement('div');
+        holder.style.cssText = 'position:fixed;top:0;left:-20000px;width:1080px;height:1440px;';
+        holder.appendChild(clone);
+        document.body.appendChild(holder);
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+        const canvas = await html2canvas(clone, {
+          width: 1080, height: 1440, scale: 2,
+          backgroundColor: '#0b0c0b', logging: false, useCORS: true,
+        });
+
+        await new Promise((resolve, reject) => canvas.toBlob(blob => {
+          if (!blob) return reject(new Error('No se generó la imagen'));
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.download = `gran-rifa-numeros-${new Date().toISOString().slice(0, 10)}.png`;
+          a.href = url;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 300);
+          resolve();
+        }, 'image/png'));
+      } catch (err) {
+        console.error(err);
+        alert('Error al exportar: ' + (err.message || err));
+      } finally {
+        if (holder) holder.remove();
+        btn.textContent = label;
+        btn.disabled = false;
+      }
+    }
+
+    loadState();
+    buildGrid();
+    setScale();
+    window.addEventListener('resize', setScale);
+  </script>
+</body>
+</html>
